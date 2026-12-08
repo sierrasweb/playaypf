@@ -465,6 +465,18 @@
 
     tr:last-child td { border-bottom: none; }
 
+    .role-chip {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background: #e0f2fe;
+      color: #0369a1;
+      vertical-align: middle;
+    }
+
     .bar-track {
       width: 100%;
       height: 6px;
@@ -714,8 +726,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Detalle individual y cruces por compañero</h2>
-            <p class="card-subtitle">Elegí un playero para analizar su caja, sus turnos y con quién aparecen más faltantes.</p>
+            <h2 class="card-title">Detalle individual y cruces por turno</h2>
+            <p class="card-subtitle">Elegí un playero para ver su caja y a todos los que compartieron los turnos con faltante.</p>
           </div>
         </div>
 
@@ -751,8 +763,8 @@
 
         <div class="card-header" style="margin-top: 8px;">
           <div>
-            <h3 class="card-title" style="font-size: 0.95rem;">Ranking de compañeros — ¿Con quién falta más?</h3>
-            <p class="card-subtitle">Ordenado por monto total faltante acumulado cuando compartieron el turno.</p>
+            <h3 class="card-title" style="font-size: 0.95rem;">Participación en turnos con faltante (dueños y compañeros)</h3>
+            <p class="card-subtitle">Incluye a todos los que estuvieron presentes en los turnos analizados, ordenados por faltante acumulado.</p>
           </div>
         </div>
 
@@ -760,7 +772,7 @@
           <table>
             <thead>
               <tr>
-                <th>Compañero</th>
+                <th>Playero en turno</th>
                 <th>Turnos</th>
                 <th>Faltantes</th>
                 <th>% Faltante</th>
@@ -1105,28 +1117,41 @@
         `;
       }).join("");
 
-      // Cruces por compañero
-      const statsComp = {};
+      // Cruces incluyendo tanto dueños de caja como compañeros presentes en el turno
+      const statsPersona = {};
       base.forEach(r => {
-        const lista = (r.companeros && r.companeros.length)
-          ? r.companeros
-          : ["Sin compañeros (solo)"];
-
-        lista.forEach(c => {
-          if (!statsComp[c]) {
-            statsComp[c] = { turnos: 0, vecesFalta: 0, totalFalta: 0, maxFalta: 0 };
+        const participantes = [];
+        if (r.dueno) {
+          participantes.push({ nombre: r.dueno, esDueno: true });
+        }
+        (r.companeros || []).forEach(c => {
+          if (c && c !== r.dueno) {
+            participantes.push({ nombre: c, esDueno: false });
           }
-          statsComp[c].turnos += 1;
+        });
+
+        participantes.forEach(({ nombre, esDueno }) => {
+          if (!statsPersona[nombre]) {
+            statsPersona[nombre] = {
+              turnos: 0,
+              vecesFalta: 0,
+              totalFalta: 0,
+              maxFalta: 0,
+              vecesDueno: 0
+            };
+          }
+          statsPersona[nombre].turnos += 1;
+          if (esDueno) statsPersona[nombre].vecesDueno += 1;
           if (r.diferencia < 0) {
             const abs = Math.abs(r.diferencia);
-            statsComp[c].vecesFalta += 1;
-            statsComp[c].totalFalta += abs;
-            if (abs > statsComp[c].maxFalta) statsComp[c].maxFalta = abs;
+            statsPersona[nombre].vecesFalta += 1;
+            statsPersona[nombre].totalFalta += abs;
+            if (abs > statsPersona[nombre].maxFalta) statsPersona[nombre].maxFalta = abs;
           }
         });
       });
 
-      const ranking = Object.entries(statsComp).sort(
+      const ranking = Object.entries(statsPersona).sort(
         (a, b) => b[1].totalFalta - a[1].totalFalta || b[1].vecesFalta - a[1].vecesFalta
       );
 
@@ -1152,11 +1177,14 @@
         const prom = st.vecesFalta > 0 ? st.totalFalta / st.vecesFalta : 0;
         const anchoBarra = Math.round((st.totalFalta / maxBarra) * 100);
         const badgeClass = pct >= 60 ? "rate-high" : pct >= 30 ? "rate-mid" : "rate-low";
+        const rolLabel = st.vecesDueno > 0
+          ? `<span class="role-chip">Dueño (${st.vecesDueno})</span>`
+          : `<span class="role-chip" style="background:#f1f5f9; color:#475569;">Compañero</span>`;
 
         return `
           <tr>
             <td>
-              <strong>${nombre}</strong>
+              <strong>${nombre}</strong>${rolLabel}
               <div class="bar-track"><div class="bar-fill" style="width:${anchoBarra}%"></div></div>
             </td>
             <td>${st.turnos}</td>
