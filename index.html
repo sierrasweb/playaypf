@@ -55,7 +55,7 @@
     }
 
     .topbar-inner {
-      max-width: 920px;
+      max-width: 960px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
@@ -140,7 +140,7 @@
 
     /* MAIN */
     .container {
-      max-width: 920px;
+      max-width: 960px;
       margin: 18px auto 0;
       padding: 0 14px;
     }
@@ -217,17 +217,21 @@
       margin-top: 2px;
     }
 
-    /* FORM */
+    /* FORM & FILTERS */
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 760px) {
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
     @media (max-width: 640px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
     }
 
     .field { margin-bottom: 14px; }
     label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
       color: #334155;
       margin-bottom: 6px;
@@ -235,10 +239,10 @@
 
     input, select, textarea {
       width: 100%;
-      padding: 11px 13px;
+      padding: 10px 12px;
       border: 1.5px solid var(--border);
       border-radius: 11px;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       background: #fff;
       color: var(--text);
       transition: 0.15s;
@@ -385,7 +389,7 @@
     }
 
     .kpi-val {
-      font-size: 1.22rem;
+      font-size: 1.2rem;
       font-weight: 900;
       margin-top: 4px;
       color: var(--navy);
@@ -443,21 +447,24 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       background: #fff;
     }
 
     th, td {
-      padding: 11px 10px;
+      padding: 11px 9px;
       text-align: left;
       border-bottom: 1px solid #eef2f6;
       vertical-align: middle;
+      white-space: nowrap;
     }
+
+    td:first-child { white-space: normal; min-width: 165px; }
 
     th {
       background: var(--surface-2);
       color: var(--muted);
-      font-size: 0.71rem;
+      font-size: 0.7rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.35px;
@@ -470,7 +477,7 @@
       margin-left: 6px;
       padding: 1px 7px;
       border-radius: 999px;
-      font-size: 0.68rem;
+      font-size: 0.67rem;
       font-weight: 800;
       background: #e0f2fe;
       color: #0369a1;
@@ -513,6 +520,7 @@
       background: var(--surface-2);
       border-radius: 12px;
       border: 1px dashed #cbd5e1;
+      white-space: normal;
     }
     .empty-state strong {
       display: block;
@@ -550,6 +558,14 @@
       background: var(--cyan-soft);
       color: var(--navy);
       font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .tag-gente {
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
       padding: 2px 8px;
       border-radius: 999px;
     }
@@ -639,6 +655,9 @@
         <button type="button" class="btn-ghost-light" onclick="cargarDemo()" title="Cargar ejemplos para probar estadísticas">
           Probar demo
         </button>
+        <button type="button" class="btn-ghost-light" onclick="cargarDesdeSheets()" title="Recargar datos reales desde Google Sheets">
+          Datos reales
+        </button>
       </div>
     </div>
   </header>
@@ -727,14 +746,22 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Detalle individual y cruces por turno</h2>
-            <p class="card-subtitle">Elegí un playero para ver su caja y a todos los que compartieron los turnos con faltante.</p>
+            <p class="card-subtitle">Elegí cualquier playero (tenga o no caja) y decidí si querés ver sus cajas como dueño o todos los turnos donde estuvo.</p>
           </div>
         </div>
 
-        <div class="grid-3">
+        <div class="grid-4">
           <div class="field">
-            <label for="filtroDueno">Dueño de la caja</label>
-            <select id="filtroDueno" onchange="renderAnalisis()"></select>
+            <label for="filtroPlayero">Playero (con o sin caja)</label>
+            <select id="filtroPlayero" onchange="renderAnalisis()"></select>
+          </div>
+          <div class="field">
+            <label for="filtroModoRol">Incluir turnos como...</label>
+            <select id="filtroModoRol" onchange="renderAnalisis()">
+              <option value="TODOS_PRESENTES">Dueño o compañero (todos)</option>
+              <option value="SOLO_DUENO">Solo cuando es dueño de caja</option>
+              <option value="SOLO_COMPANERO">Solo cuando es compañero</option>
+            </select>
           </div>
           <div class="field">
             <label for="filtroTurnoAnalisis">Franja horaria</label>
@@ -746,8 +773,20 @@
             </select>
           </div>
           <div class="field">
-            <label for="filtroDesde">Desde fecha (opcional)</label>
+            <label for="filtroDesde">Desde fecha</label>
             <input type="date" id="filtroDesde" onchange="renderAnalisis()" />
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-top: -6px;">
+          <div class="field">
+            <label for="filtroHasta">Hasta fecha (opcional)</label>
+            <input type="date" id="filtroHasta" onchange="renderAnalisis()" />
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button type="button" class="btn-sm" style="width:100%; padding:10px;" onclick="limpiarFiltrosAnalisis()">
+              Limpiar filtros de análisis
+            </button>
           </div>
         </div>
 
@@ -756,15 +795,15 @@
         <div class="card-header" style="margin-top: 6px;">
           <div>
             <h3 class="card-title" style="font-size: 0.95rem;">Rendimiento por turno</h3>
-            <p class="card-subtitle">Comparativa de faltantes y sobrantes según la franja.</p>
+            <p class="card-subtitle">Faltantes y sobrantes según la franja horaria dentro del filtro actual.</p>
           </div>
         </div>
         <div class="shift-grid" id="shiftGrid"></div>
 
         <div class="card-header" style="margin-top: 8px;">
           <div>
-            <h3 class="card-title" style="font-size: 0.95rem;">Participación en turnos con faltante (dueños y compañeros)</h3>
-            <p class="card-subtitle">Incluye a todos los que estuvieron presentes en los turnos analizados, ordenados por faltante acumulado.</p>
+            <h3 class="card-title" style="font-size: 0.95rem;">Participación en los turnos filtrados (faltantes y sobrantes)</h3>
+            <p class="card-subtitle">Todos los que compartieron esos turnos, ordenados por faltante acumulado; con columna de sobrantes para referencia.</p>
           </div>
         </div>
 
@@ -772,13 +811,14 @@
           <table>
             <thead>
               <tr>
-                <th>Playero en turno</th>
+                <th>Playero</th>
                 <th>Turnos</th>
                 <th>Faltantes</th>
                 <th>% Faltante</th>
                 <th>Prom. Faltante</th>
                 <th>Mayor</th>
                 <th>Total Faltante</th>
+                <th>Total Sobrante</th>
               </tr>
             </thead>
             <tbody id="tablaRanking"></tbody>
@@ -892,31 +932,35 @@
     }
 
     function actualizarControlesNombres() {
-      const nombres = new Set();
-      const duenos = new Set();
-
+      const todos = new Set();
       registros.forEach(r => {
-        if (r.dueno) {
-          nombres.add(r.dueno);
-          duenos.add(r.dueno);
-        }
-        (r.companeros || []).forEach(c => { if (c) nombres.add(c); });
+        if (r.dueno) todos.add(r.dueno);
+        (r.companeros || []).forEach(c => { if (c) todos.add(c); });
       });
 
+      const ordenados = Array.from(todos).sort();
       document.getElementById("nombresSugeridos").innerHTML =
-        Array.from(nombres).sort().map(n => `<option value="${n}">`).join("");
+        ordenados.map(n => `<option value="${n}">`).join("");
 
-      const sel = document.getElementById("filtroDueno");
+      const sel = document.getElementById("filtroPlayero");
       const actual = sel.value;
-      const listaDuenos = Array.from(duenos).sort();
 
       sel.innerHTML =
-        `<option value="__TODOS__">Todos los dueños (${listaDuenos.length})</option>` +
-        listaDuenos.map(d => `<option value="${d}">${d}</option>`).join("");
+        `<option value="__TODOS__">Todos los playeros (${ordenados.length})</option>` +
+        ordenados.map(n => `<option value="${n}">${n}</option>`).join("");
 
-      if (actual && (actual === "__TODOS__" || listaDuenos.includes(actual))) {
+      if (actual && (actual === "__TODOS__" || ordenados.includes(actual))) {
         sel.value = actual;
       }
+    }
+
+    function limpiarFiltrosAnalisis() {
+      document.getElementById("filtroPlayero").value = "__TODOS__";
+      document.getElementById("filtroModoRol").value = "TODOS_PRESENTES";
+      document.getElementById("filtroTurnoAnalisis").value = "__TODOS__";
+      document.getElementById("filtroDesde").value = "";
+      document.getElementById("filtroHasta").value = "";
+      renderAnalisis();
     }
 
     async function cargarDesdeSheets() {
@@ -951,16 +995,16 @@
       registros = [
         { id: "d1", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Martín", "Sofía"], diferencia: -3200, obs: "Surtidor 2", creado: hoy },
         { id: "d2", fecha: hoy, turno: "Tarde", dueno: "Lucas", companeros: ["Martín"], diferencia: -1800, obs: "Vuelto efectivo", creado: hoy },
-        { id: "d3", fecha: hoy, turno: "Noche", dueno: "Lucas", companeros: ["Sofía", "Diego"], diferencia: 900, obs: "Sobrante cierre", creado: hoy },
+        { id: "d3", fecha: hoy, turno: "Noche", dueno: "Leonardo", companeros: ["Sofía", "Diego"], diferencia: 2054, obs: "Sobrante cierre", creado: hoy },
         { id: "d4", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Diego"], diferencia: -5400, obs: "Ticket pendiente", creado: hoy },
-        { id: "d5", fecha: hoy, turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
-        { id: "d6", fecha: hoy, turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: -1200, obs: "Caja secundaria", creado: hoy }
+        { id: "d5", fecha: hoy, turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía", "Diego"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
+        { id: "d6", fecha: hoy, turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: 1450, obs: "Caja secundaria", creado: hoy }
       ];
       localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
       actualizarControlesNombres();
       renderAnalisis();
       renderHistorial();
-      mostrarToast("Datos de ejemplo cargados para probar");
+      mostrarToast("Datos de ejemplo cargados (tocá 'Datos reales' para volver)");
     }
 
     document.getElementById("formCaja").addEventListener("submit", async (e) => {
@@ -1050,14 +1094,24 @@
     }
 
     function renderAnalisis() {
-      const selDueno = document.getElementById("filtroDueno").value || "__TODOS__";
+      const selPlayero = document.getElementById("filtroPlayero").value || "__TODOS__";
+      const modoRol = document.getElementById("filtroModoRol").value || "TODOS_PRESENTES";
       const selTurno = document.getElementById("filtroTurnoAnalisis").value || "__TODOS__";
       const desde = document.getElementById("filtroDesde").value || "";
+      const hasta = document.getElementById("filtroHasta").value || "";
 
       const base = registros.filter(r => {
-        if (selDueno !== "__TODOS__" && r.dueno !== selDueno) return false;
         if (selTurno !== "__TODOS__" && r.turno !== selTurno) return false;
         if (desde && r.fecha < desde) return false;
+        if (hasta && r.fecha > hasta) return false;
+
+        if (selPlayero !== "__TODOS__") {
+          const esDueno = r.dueno === selPlayero;
+          const esComp = (r.companeros || []).includes(selPlayero);
+          if (modoRol === "SOLO_DUENO") return esDueno;
+          if (modoRol === "SOLO_COMPANERO") return esComp;
+          return esDueno || esComp;
+        }
         return true;
       });
 
@@ -1095,12 +1149,14 @@
         </div>
       `;
 
-      // Desglose por franja horaria
+      // Rendimiento por franja horaria
       const turnos = ["Mañana", "Tarde", "Noche"];
       document.getElementById("shiftGrid").innerHTML = turnos.map(t => {
         const sub = base.filter(r => r.turno === t);
         const fSub = sub.filter(r => r.diferencia < 0);
+        const sSub = sub.filter(r => r.diferencia > 0);
         const montoF = fSub.reduce((a, b) => a + Math.abs(b.diferencia), 0);
+        const montoS = sSub.reduce((a, b) => a + b.diferencia, 0);
         return `
           <div class="shift-box">
             <div class="shift-top">
@@ -1110,14 +1166,14 @@
             <div style="font-size:0.95rem;" class="${montoF > 0 ? "neg" : ""}">
               ${montoF > 0 ? "-" + fmtAbsMoney(montoF) : "$0 faltante"}
             </div>
-            <div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">
-              ${fSub.length} turno(s) con faltante
+            <div style="font-size:0.78rem; margin-top:2px;" class="${montoS > 0 ? "pos" : ""}">
+              ${montoS > 0 ? "+" + fmtAbsMoney(montoS) + " sobrante" : "$0 sobrante"}
             </div>
           </div>
         `;
       }).join("");
 
-      // Cruces incluyendo tanto dueños de caja como compañeros presentes en el turno
+      // Participación en los turnos filtrados (dueños y compañeros)
       const statsPersona = {};
       base.forEach(r => {
         const participantes = [];
@@ -1136,23 +1192,27 @@
               turnos: 0,
               vecesFalta: 0,
               totalFalta: 0,
+              totalSobrante: 0,
               maxFalta: 0,
               vecesDueno: 0
             };
           }
           statsPersona[nombre].turnos += 1;
           if (esDueno) statsPersona[nombre].vecesDueno += 1;
+
           if (r.diferencia < 0) {
             const abs = Math.abs(r.diferencia);
             statsPersona[nombre].vecesFalta += 1;
             statsPersona[nombre].totalFalta += abs;
             if (abs > statsPersona[nombre].maxFalta) statsPersona[nombre].maxFalta = abs;
+          } else if (r.diferencia > 0) {
+            statsPersona[nombre].totalSobrante += r.diferencia;
           }
         });
       });
 
       const ranking = Object.entries(statsPersona).sort(
-        (a, b) => b[1].totalFalta - a[1].totalFalta || b[1].vecesFalta - a[1].vecesFalta
+        (a, b) => b[1].totalFalta - a[1].totalFalta || b[1].vecesFalta - a[1].vecesFalta || b[1].totalSobrante - a[1].totalSobrante
       );
 
       const maxBarra = ranking.length ? Math.max(...ranking.map(x => x[1].totalFalta), 1) : 1;
@@ -1161,10 +1221,10 @@
       if (!ranking.length) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="7">
+            <td colspan="8">
               <div class="empty-state">
                 <strong>Sin datos para mostrar con este filtro</strong>
-                Cargá turnos desde "+ Cargar Turno" o tocá "Probar demo" arriba para ver cómo luce.
+                Probá cambiando el playero o el filtro de fechas, o tocá "Probar demo" arriba.
               </div>
             </td>
           </tr>
@@ -1179,7 +1239,7 @@
         const badgeClass = pct >= 60 ? "rate-high" : pct >= 30 ? "rate-mid" : "rate-low";
         const rolLabel = st.vecesDueno > 0
           ? `<span class="role-chip">Dueño (${st.vecesDueno})</span>`
-          : `<span class="role-chip" style="background:#f1f5f9; color:#475569;">Compañero</span>`;
+          : `<span class="role-chip" style="background:#f1f5f9; color:#475569;">Solo comp.</span>`;
 
         return `
           <tr>
@@ -1193,6 +1253,7 @@
             <td>${prom > 0 ? fmtAbsMoney(prom) : "-"}</td>
             <td>${st.maxFalta > 0 ? "-" + fmtAbsMoney(st.maxFalta) : "-"}</td>
             <td class="${st.totalFalta > 0 ? "neg" : ""}">${st.totalFalta > 0 ? "-" + fmtAbsMoney(st.totalFalta) : "$0"}</td>
+            <td class="${st.totalSobrante > 0 ? "pos" : ""}">${st.totalSobrante > 0 ? "+" + fmtAbsMoney(st.totalSobrante) : "$0"}</td>
           </tr>
         `;
       }).join("");
@@ -1227,15 +1288,16 @@
       }
 
       cont.innerHTML = filtrados.map(r => {
-        const compTexto = (r.companeros && r.companeros.length)
-          ? r.companeros.join(", ")
-          : "Sin compañeros (solo en el turno)";
+        const comps = r.companeros || [];
+        const totalGente = 1 + comps.length;
+        const compTexto = comps.length ? comps.join(", ") : "Sin compañeros (solo en el turno)";
         return `
           <div class="record-card">
             <div>
               <div class="record-tags">
                 <span class="tag-turno">${r.turno}</span>
                 <span>${r.fecha}</span>
+                <span class="tag-gente">${totalGente} ${totalGente === 1 ? "playero" : "playeros"}</span>
               </div>
               <div class="record-owner">Dueño de caja: ${r.dueno}</div>
               <div class="record-comp">Compañeros: ${compTexto}</div>
