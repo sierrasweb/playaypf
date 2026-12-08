@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Cajas — Playeros YPF</title>
+  <style>
+    :root {
+      --navy: #072146;
+      --navy-2: #0d3673;
+      --cyan: #00a3e0;
+      --cyan-soft: #e0f4fc;
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #5b6b82;
+      --border: #dbe3ee;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --green: #15803d;
+      --green-bg: #f0fdf4;
+      --green-border: #bbf7d0;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --shadow: 0 4px 18px rgba(7, 33, 70, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 56px;
+      line-height: 1.45;
+    }
+
+    /* HEADER */
+    .topbar {
+      background: linear-gradient(125deg, var(--navy) 0%, var(--navy-2) 65%, #08569c 100%);
+      color: #fff;
+      padding: 18px 16px 22px;
+      box-shadow: 0 6px 24px rgba(7, 33, 70, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .topbar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-mark {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.9rem;
+      letter-spacing: 0.5px;
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.18rem;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      margin-top: 1px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #facc15;
+    }
+    .dot.ok { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .dot.err { background: #f87171; }
+
+    .btn-ghost-light {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-ghost-light:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* MAIN */
+    .container {
+      max-width: 920px;
+      margin: 18px auto 0;
+      padding: 0 14px;
+    }
+
+    /* TABS */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #dfe7f1;
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 11px 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--navy);
+      box-shadow: 0 2px 8px rgba(7, 33, 70, 0.08);
+    }
+
+    .section { display: none; animation: fadeIn 0.2s ease; }
+    .section.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* CARDS */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .card-subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* FORM */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .field { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      font-size: 0.94rem;
+      background: #fff;
+      color: var(--text);
+      transition: 0.15s;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0, 163, 224, 0.15);
+    }
+
+    .comp-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .comp-badge {
+      background: var(--cyan-soft);
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 9px 11px;
+      border-radius: 9px;
+      min-width: 38px;
+      text-align: center;
+    }
+
+    .btn-remove {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+      border-radius: 9px;
+      width: 38px;
+      height: 38px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-add-comp {
+      background: var(--surface-2);
+      color: var(--navy);
+      border: 1.5px dashed #94a3b8;
+      padding: 10px 14px;
+      border-radius: 11px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+      width: 100%;
+      transition: 0.15s;
+    }
+    .btn-add-comp:hover {
+      border-color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    .sign-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .sign-btn {
+      padding: 10px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      background: var(--surface-2);
+      color: var(--muted);
+      transition: 0.15s;
+    }
+
+    .sign-btn.active-neg {
+      background: var(--red-bg);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .sign-btn.active-pos {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(135deg, var(--navy), var(--navy-2));
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(7, 33, 70, 0.22);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    .btn-sm {
+      background: var(--surface-2);
+      color: var(--navy);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-sm:hover { background: #e2e8f0; }
+
+    /* KPI CARDS */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px;
+    }
+
+    .kpi-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+
+    .kpi-val {
+      font-size: 1.22rem;
+      font-weight: 900;
+      margin-top: 4px;
+      color: var(--navy);
+    }
+
+    .kpi-sub {
+      font-size: 0.73rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* SHIFT BREAKDOWN MINI CARDS */
+    .shift-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 600px) {
+      .shift-grid { grid-template-columns: 1fr; }
+    }
+
+    .shift-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+    }
+
+    .shift-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: var(--navy);
+      margin-bottom: 6px;
+    }
+
+    .shift-pill {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    /* TABLE & RANKING */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      background: #fff;
+    }
+
+    th, td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid #eef2f6;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f97316, var(--red));
+      border-radius: 999px;
+    }
+
+    .badge-rate {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    .rate-high { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+    .rate-mid { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+    .rate-low { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+
+    .neg { color: var(--red); font-weight: 800; }
+    .pos { color: var(--green); font-weight: 800; }
+
+    /* EMPTY STATE */
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border-radius: 12px;
+      border: 1px dashed #cbd5e1;
+    }
+    .empty-state strong {
+      display: block;
+      color: var(--navy);
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    /* HISTORY ITEMS */
+    .record-card {
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      background: #fff;
+      transition: 0.14s;
+    }
+    .record-card:hover { border-color: #94a3b8; }
+
+    .record-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .tag-turno {
+      background: var(--cyan-soft);
+      color: var(--navy);
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .record-owner {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .record-comp {
+      font-size: 0.82rem;
+      color: #334155;
+      margin-top: 2px;
+    }
+
+    .record-obs {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 4px;
+    }
+
+    .record-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .record-amount {
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+
+    .btn-del {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      text-decoration: underline;
+    }
+    .btn-del:hover { color: var(--red); }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: var(--navy);
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      z-index: 100;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <div class="logo-mark">YPF</div>
+        <div class="brand">
+          <h1>Control de Cajas — Playeros</h1>
+          <p>Seguimiento individual de diferencias y turnos compartidos</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-pill" id="syncPill">
+          <span class="dot" id="syncDot"></span>
+          <span id="syncText">Conectando...</span>
+        </div>
+        <button type="button" class="btn-ghost-light" onclick="cargarDemo()" title="Cargar ejemplos para probar estadísticas">
+          Probar demo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" aria-label="Secciones">
+      <button type="button" class="tab-btn active" onclick="switchTab('cargar', this)">
+        <span>+</span> Cargar Turno
+      </button>
+      <button type="button" class="tab-btn" onclick="switchTab('analisis', this)">
+        <span>📊</span> Análisis Individual
+      </button>
+      <button type="button" class="tab-btn" onclick="switchTab('historial', this)">
+        <span>📋</span> Historial
+      </button>
+    </nav>
+
+    <datalist id="nombresSugeridos"></datalist>
+
+    <!-- TAB 1: CARGAR -->
+    <section id="tab-cargar" class="section active">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Registrar cierre de caja</h2>
+            <p class="card-subtitle">La diferencia impacta en el dueño de la caja; sumá a los compañeros presentes en el turno.</p>
+          </div>
+        </div>
+
+        <form id="formCaja">
+          <div class="grid-2">
+            <div class="field">
+              <label for="fecha">Fecha del turno</label>
+              <input type="date" id="fecha" required />
+            </div>
+            <div class="field">
+              <label for="turno">Turno</label>
+              <select id="turno">
+                <option value="Mañana">Mañana</option>
+                <option value="Tarde">Tarde</option>
+                <option value="Noche">Noche</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="dueno">Dueño de la caja (quien rinde)</label>
+            <input type="text" id="dueno" list="nombresSugeridos" placeholder="Escribí nombre o apodo..." required />
+          </div>
+
+          <div class="field">
+            <label>Compañeros en el mismo turno (1, 2, 3 o más)</label>
+            <div id="companerosContainer"></div>
+            <button type="button" class="btn-add-comp" onclick="agregarCampoCompanero()">
+              + Agregar otro compañero
+            </button>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Tipo de diferencia</label>
+              <div class="sign-toggle">
+                <button type="button" id="btnNeg" class="sign-btn active-neg" onclick="setSigno(-1)">Faltante (-)</button>
+                <button type="button" id="btnPos" class="sign-btn" onclick="setSigno(1)">Sobrante (+)</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="monto">Monto ($)</label>
+              <input type="number" id="monto" step="0.01" min="0" placeholder="Ej: 2500" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="obs">Detalle / observación (opcional)</label>
+            <input type="text" id="obs" placeholder="Ej: Surtidor 3, vale sin firmar, vuelto rápido..." />
+          </div>
+
+          <button type="submit" class="btn-primary" id="btnGuardar">Guardar en planilla</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANÁLISIS INDIVIDUAL -->
+    <section id="tab-analisis" class="section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Detalle individual y cruces por compañero</h2>
+            <p class="card-subtitle">Elegí un playero para analizar su caja, sus turnos y con quién aparecen más faltantes.</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="filtroDueno">Dueño de la caja</label>
+            <select id="filtroDueno" onchange="renderAnalisis()"></select>
+          </div>
+          <div class="field">
+            <label for="filtroTurnoAnalisis">Franja horaria</label>
+            <select id="filtroTurnoAnalisis" onchange="renderAnalisis()">
+              <option value="__TODOS__">Todos los turnos</option>
+              <option value="Mañana">Solo Mañana</option>
+              <option value="Tarde">Solo Tarde</option>
+              <option value="Noche">Solo Noche</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filtroDesde">Desde fecha (opcional)</label>
+            <input type="date" id="filtroDesde" onchange="renderAnalisis()" />
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="card-header" style="margin-top: 6px;">
+          <div>
+            <h3 class="card-title" style="font-size: 0.95rem;">Rendimiento por turno</h3>
+            <p class="card-subtitle">Comparativa de faltantes y sobrantes según la franja.</p>
+          </div>
+        </div>
+        <div class="shift-grid" id="shiftGrid"></div>
+
+        <div class="card-header" style="margin-top: 8px;">
+          <div>
+            <h3 class="card-title" style="font-size: 0.95rem;">Ranking de compañeros — ¿Con quién falta más?</h3>
+            <p class="card-subtitle">Ordenado por monto total faltante acumulado cuando compartieron el turno.</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Compañero</th>
+                <th>Turnos</th>
+                <th>Faltantes</th>
+                <th>% Faltante</th>
+                <th>Prom. Faltante</th>
+                <th>Mayor</th>
+                <th>Total Faltante</th>
+              </tr>
+            </thead>
+            <tbody id="tablaRanking"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORIAL -->
+    <section id="tab-historial" class="section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Historial de cierres</h2>
+            <p class="card-subtitle">Buscá por nombre, turno o fecha, actualizá o exportá a CSV.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm" onclick="cargarDesdeSheets()">↻ Actualizar</button>
+            <button type="button" class="btn-sm" onclick="exportarCSV()">⬇ CSV</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <input type="text" id="buscador" placeholder="Buscar playero, compañero, turno u observación..." oninput="renderHistorial()" />
+          </div>
+          <div class="field">
+            <select id="filtroTipoHist" onchange="renderHistorial()">
+              <option value="TODOS">Todos (faltantes y sobrantes)</option>
+              <option value="FALTANTE">Solo faltantes (-)</option>
+              <option value="SOBRANTE">Solo sobrantes (+)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="listaHistorial"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================================================================
+    // PEGÁ ACÁ TU ENLACE /exec DE GOOGLE APPS SCRIPT
+    // =========================================================================
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqKB8EqrMO1IigKy7Ou8fQfMZooglPx5mMl0tSXrB3M_007MBg5iqySKfHLp-k_NJzUQ/exec";
+    // =========================================================================
+
+    let registros = [];
+    let signo = -1;
+
+    function normalizarNombre(str) {
+      if (!str) return "";
+      return str
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase()
+        .replace(/\b\w/g, l => l.toUpperCase());
+    }
+
+    function mostrarToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function setEstadoSync(estado, texto) {
+      const dot = document.getElementById("syncDot");
+      const txt = document.getElementById("syncText");
+      dot.className = "dot " + estado;
+      txt.textContent = texto;
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + tab).classList.add("active");
+      btn.classList.add("active");
+      if (tab === "analisis") renderAnalisis();
+      if (tab === "historial") renderHistorial();
+    }
+
+    function setSigno(val) {
+      signo = val;
+      document.getElementById("btnNeg").className = val === -1 ? "sign-btn active-neg" : "sign-btn";
+      document.getElementById("btnPos").className = val === 1 ? "sign-btn active-pos" : "sign-btn";
+    }
+
+    function agregarCampoCompanero(valor = "") {
+      const cont = document.getElementById("companerosContainer");
+      const idx = cont.children.length + 1;
+      const row = document.createElement("div");
+      row.className = "comp-row";
+      row.innerHTML = `
+        <span class="comp-badge">#${idx}</span>
+        <input type="text" class="comp-input" list="nombresSugeridos" placeholder="Nombre del compañero..." value="${valor}" />
+        <button type="button" class="btn-remove" title="Quitar compañero" onclick="quitarCompanero(this)">×</button>
+      `;
+      cont.appendChild(row);
+    }
+
+    function quitarCompanero(btn) {
+      const cont = document.getElementById("companerosContainer");
+      btn.parentElement.remove();
+      Array.from(cont.children).forEach((row, i) => {
+        row.querySelector(".comp-badge").textContent = "#" + (i + 1);
+      });
+    }
+
+    function actualizarControlesNombres() {
+      const nombres = new Set();
+      const duenos = new Set();
+
+      registros.forEach(r => {
+        if (r.dueno) {
+          nombres.add(r.dueno);
+          duenos.add(r.dueno);
+        }
+        (r.companeros || []).forEach(c => { if (c) nombres.add(c); });
+      });
+
+      document.getElementById("nombresSugeridos").innerHTML =
+        Array.from(nombres).sort().map(n => `<option value="${n}">`).join("");
+
+      const sel = document.getElementById("filtroDueno");
+      const actual = sel.value;
+      const listaDuenos = Array.from(duenos).sort();
+
+      sel.innerHTML =
+        `<option value="__TODOS__">Todos los dueños (${listaDuenos.length})</option>` +
+        listaDuenos.map(d => `<option value="${d}">${d}</option>`).join("");
+
+      if (actual && (actual === "__TODOS__" || listaDuenos.includes(actual))) {
+        sel.value = actual;
+      }
+    }
+
+    async function cargarDesdeSheets() {
+      setEstadoSync("", "Sincronizando...");
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const json = await res.json();
+        if (json.status === "ok") {
+          registros = (json.data || []).map(r => ({
+            ...r,
+            dueno: normalizarNombre(r.dueno),
+            companeros: (r.companeros || []).map(normalizarNombre).filter(Boolean),
+            diferencia: Number(r.diferencia) || 0
+          })).reverse();
+          localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+          setEstadoSync("ok", "Conectado");
+        } else {
+          throw new Error(json.message || "Error");
+        }
+      } catch (e) {
+        const cache = localStorage.getItem("ypf_cajas_v2");
+        if (cache) registros = JSON.parse(cache);
+        setEstadoSync("err", "Modo local");
+      }
+      actualizarControlesNombres();
+      renderAnalisis();
+      renderHistorial();
+    }
+
+    function cargarDemo() {
+      const hoy = new Date().toISOString().slice(0, 10);
+      registros = [
+        { id: "d1", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Martín", "Sofía"], diferencia: -3200, obs: "Surtidor 2", creado: hoy },
+        { id: "d2", fecha: hoy, turno: "Tarde", dueno: "Lucas", companeros: ["Martín"], diferencia: -1800, obs: "Vuelto efectivo", creado: hoy },
+        { id: "d3", fecha: hoy, turno: "Noche", dueno: "Lucas", companeros: ["Sofía", "Diego"], diferencia: 900, obs: "Sobrante cierre", creado: hoy },
+        { id: "d4", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Diego"], diferencia: -5400, obs: "Ticket pendiente", creado: hoy },
+        { id: "d5", fecha: hoy, turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
+        { id: "d6", fecha: hoy, turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: -1200, obs: "Caja secundaria", creado: hoy }
+      ];
+      localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      actualizarControlesNombres();
+      renderAnalisis();
+      renderHistorial();
+      mostrarToast("Datos de ejemplo cargados para probar");
+    }
+
+    document.getElementById("formCaja").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const dueno = normalizarNombre(document.getElementById("dueno").value);
+      const monto = Math.abs(parseFloat(document.getElementById("monto").value) || 0);
+
+      if (!dueno || monto <= 0) {
+        mostrarToast("Ingresá un dueño y un monto mayor a 0");
+        return;
+      }
+
+      const rawComp = Array.from(document.querySelectorAll(".comp-input"))
+        .map(i => normalizarNombre(i.value))
+        .filter(n => n && n !== dueno);
+      const companeros = [...new Set(rawComp)];
+
+      const nuevo = {
+        id: String(Date.now()),
+        fecha: document.getElementById("fecha").value,
+        turno: document.getElementById("turno").value,
+        dueno,
+        companeros,
+        diferencia: monto * signo,
+        obs: document.getElementById("obs").value.trim(),
+        creado: new Date().toISOString()
+      };
+
+      const btn = document.getElementById("btnGuardar");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+
+      registros.unshift(nuevo);
+      localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      actualizarControlesNombres();
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ record: nuevo })
+        });
+        setEstadoSync("ok", "Guardado");
+        mostrarToast("Guardado en Google Sheets");
+      } catch (err) {
+        setEstadoSync("err", "Solo local");
+        mostrarToast("Guardado en el dispositivo");
+      }
+
+      document.getElementById("monto").value = "";
+      document.getElementById("obs").value = "";
+      document.getElementById("companerosContainer").innerHTML = "";
+      agregarCampoCompanero();
+      btn.disabled = false;
+      btn.textContent = "Guardar en planilla";
+    });
+
+    async function eliminarRegistro(id) {
+      if (!confirm("¿Seguro que querés borrar este registro?")) return;
+      registros = registros.filter(r => String(r.id) !== String(id));
+      localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      actualizarControlesNombres();
+      renderHistorial();
+      renderAnalisis();
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify({ action: "delete", id })
+        });
+        mostrarToast("Registro eliminado");
+      } catch (e) {}
+    }
+
+    function fmtMoney(n) {
+      const abs = Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      if (n < 0) return "-$" + abs;
+      if (n > 0) return "+$" + abs;
+      return "$0";
+    }
+
+    function fmtAbsMoney(n) {
+      return "$" + Math.abs(n).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    }
+
+    function renderAnalisis() {
+      const selDueno = document.getElementById("filtroDueno").value || "__TODOS__";
+      const selTurno = document.getElementById("filtroTurnoAnalisis").value || "__TODOS__";
+      const desde = document.getElementById("filtroDesde").value || "";
+
+      const base = registros.filter(r => {
+        if (selDueno !== "__TODOS__" && r.dueno !== selDueno) return false;
+        if (selTurno !== "__TODOS__" && r.turno !== selTurno) return false;
+        if (desde && r.fecha < desde) return false;
+        return true;
+      });
+
+      const totalTurnos = base.length;
+      const faltantes = base.filter(r => r.diferencia < 0);
+      const sobrantes = base.filter(r => r.diferencia > 0);
+
+      const sumFaltante = faltantes.reduce((acc, r) => acc + Math.abs(r.diferencia), 0);
+      const sumSobrante = sobrantes.reduce((acc, r) => acc + r.diferencia, 0);
+      const neto = base.reduce((acc, r) => acc + r.diferencia, 0);
+      const pctFalta = totalTurnos > 0 ? Math.round((faltantes.length / totalTurnos) * 100) : 0;
+      const promFalta = faltantes.length > 0 ? sumFaltante / faltantes.length : 0;
+      const maxFalta = faltantes.length > 0 ? Math.max(...faltantes.map(r => Math.abs(r.diferencia))) : 0;
+
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Total Faltante</div>
+          <div class="kpi-val neg">${sumFaltante > 0 ? "-" + fmtAbsMoney(sumFaltante) : "$0"}</div>
+          <div class="kpi-sub">${faltantes.length} de ${totalTurnos} turnos (${pctFalta}%)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Sobrante</div>
+          <div class="kpi-val pos">${sumSobrante > 0 ? "+" + fmtAbsMoney(sumSobrante) : "$0"}</div>
+          <div class="kpi-sub">${sobrantes.length} turnos con sobrante</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Balance Neto</div>
+          <div class="kpi-val ${neto < 0 ? "neg" : neto > 0 ? "pos" : ""}">${fmtMoney(neto)}</div>
+          <div class="kpi-sub">Prom. faltante: ${fmtAbsMoney(promFalta)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Mayor Faltante</div>
+          <div class="kpi-val neg">${maxFalta > 0 ? "-" + fmtAbsMoney(maxFalta) : "$0"}</div>
+          <div class="kpi-sub">Peor desvío registrado</div>
+        </div>
+      `;
+
+      // Desglose por franja horaria
+      const turnos = ["Mañana", "Tarde", "Noche"];
+      document.getElementById("shiftGrid").innerHTML = turnos.map(t => {
+        const sub = base.filter(r => r.turno === t);
+        const fSub = sub.filter(r => r.diferencia < 0);
+        const montoF = fSub.reduce((a, b) => a + Math.abs(b.diferencia), 0);
+        return `
+          <div class="shift-box">
+            <div class="shift-top">
+              <span>Turno ${t}</span>
+              <span class="shift-pill">${sub.length} cierres</span>
+            </div>
+            <div style="font-size:0.95rem;" class="${montoF > 0 ? "neg" : ""}">
+              ${montoF > 0 ? "-" + fmtAbsMoney(montoF) : "$0 faltante"}
+            </div>
+            <div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">
+              ${fSub.length} turno(s) con faltante
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Cruces por compañero
+      const statsComp = {};
+      base.forEach(r => {
+        const lista = (r.companeros && r.companeros.length)
+          ? r.companeros
+          : ["Sin compañeros (solo)"];
+
+        lista.forEach(c => {
+          if (!statsComp[c]) {
+            statsComp[c] = { turnos: 0, vecesFalta: 0, totalFalta: 0, maxFalta: 0 };
+          }
+          statsComp[c].turnos += 1;
+          if (r.diferencia < 0) {
+            const abs = Math.abs(r.diferencia);
+            statsComp[c].vecesFalta += 1;
+            statsComp[c].totalFalta += abs;
+            if (abs > statsComp[c].maxFalta) statsComp[c].maxFalta = abs;
+          }
+        });
+      });
+
+      const ranking = Object.entries(statsComp).sort(
+        (a, b) => b[1].totalFalta - a[1].totalFalta || b[1].vecesFalta - a[1].vecesFalta
+      );
+
+      const maxBarra = ranking.length ? Math.max(...ranking.map(x => x[1].totalFalta), 1) : 1;
+      const tbody = document.getElementById("tablaRanking");
+
+      if (!ranking.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <strong>Sin datos para mostrar con este filtro</strong>
+                Cargá turnos desde "+ Cargar Turno" o tocá "Probar demo" arriba para ver cómo luce.
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = ranking.map(([nombre, st]) => {
+        const pct = st.turnos > 0 ? Math.round((st.vecesFalta / st.turnos) * 100) : 0;
+        const prom = st.vecesFalta > 0 ? st.totalFalta / st.vecesFalta : 0;
+        const anchoBarra = Math.round((st.totalFalta / maxBarra) * 100);
+        const badgeClass = pct >= 60 ? "rate-high" : pct >= 30 ? "rate-mid" : "rate-low";
+
+        return `
+          <tr>
+            <td>
+              <strong>${nombre}</strong>
+              <div class="bar-track"><div class="bar-fill" style="width:${anchoBarra}%"></div></div>
+            </td>
+            <td>${st.turnos}</td>
+            <td>${st.vecesFalta}</td>
+            <td><span class="badge-rate ${badgeClass}">${pct}%</span></td>
+            <td>${prom > 0 ? fmtAbsMoney(prom) : "-"}</td>
+            <td>${st.maxFalta > 0 ? "-" + fmtAbsMoney(st.maxFalta) : "-"}</td>
+            <td class="${st.totalFalta > 0 ? "neg" : ""}">${st.totalFalta > 0 ? "-" + fmtAbsMoney(st.totalFalta) : "$0"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderHistorial() {
+      const q = (document.getElementById("buscador").value || "").trim().toLowerCase();
+      const tipo = document.getElementById("filtroTipoHist").value || "TODOS";
+
+      const filtrados = registros.filter(r => {
+        if (tipo === "FALTANTE" && r.diferencia >= 0) return false;
+        if (tipo === "SOBRANTE" && r.diferencia <= 0) return false;
+        if (!q) return true;
+        return (
+          r.dueno.toLowerCase().includes(q) ||
+          r.turno.toLowerCase().includes(q) ||
+          r.fecha.includes(q) ||
+          (r.obs || "").toLowerCase().includes(q) ||
+          (r.companeros || []).some(c => c.toLowerCase().includes(q))
+        );
+      });
+
+      const cont = document.getElementById("listaHistorial");
+      if (!filtrados.length) {
+        cont.innerHTML = `
+          <div class="empty-state">
+            <strong>No se encontraron registros</strong>
+            Probá cambiando el filtro o cargá un nuevo cierre de caja.
+          </div>
+        `;
+        return;
+      }
+
+      cont.innerHTML = filtrados.map(r => {
+        const compTexto = (r.companeros && r.companeros.length)
+          ? r.companeros.join(", ")
+          : "Sin compañeros (solo en el turno)";
+        return `
+          <div class="record-card">
+            <div>
+              <div class="record-tags">
+                <span class="tag-turno">${r.turno}</span>
+                <span>${r.fecha}</span>
+              </div>
+              <div class="record-owner">Dueño de caja: ${r.dueno}</div>
+              <div class="record-comp">Compañeros: ${compTexto}</div>
+              ${r.obs ? `<div class="record-obs">Obs: "${r.obs}"</div>` : ""}
+            </div>
+            <div class="record-right">
+              <div class="record-amount ${r.diferencia < 0 ? "neg" : "pos"}">${fmtMoney(r.diferencia)}</div>
+              <button type="button" class="btn-del" onclick="eliminarRegistro('${r.id}')">Eliminar</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function exportarCSV() {
+      if (!registros.length) {
+        mostrarToast("No hay datos para exportar");
+        return;
+      }
+      const filas = [["ID", "Fecha", "Turno", "Dueno", "Companeros", "Diferencia", "Observacion"]];
+      registros.forEach(r => {
+        filas.push([r.id, r.fecha, r.turno, r.dueno, (r.companeros || []).join(" / "), r.diferencia, r.obs || ""]);
+      });
+      const csv = filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `control_cajas_ypf_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    // Inicio
+    document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
+    agregarCampoCompanero();
+    cargarDesdeSheets();
+  </script>
+</body>
+</html>
