@@ -650,6 +650,15 @@
       border-radius: 999px;
     }
 
+    .tag-fecha {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      color: #334155;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
     .tag-gente {
       background: #f1f5f9;
       color: #475569;
@@ -968,6 +977,11 @@
     // =========================================================================
 
     const TURNOS_DIA = ["Mañana", "Tarde", "Noche"];
+    const MESES_EN = {
+      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12"
+    };
+
     let registros = [];
     let signo = -1;
     let enModoDemo = false;
@@ -979,6 +993,67 @@
         .replace(/\s+/g, " ")
         .toLowerCase()
         .replace(/\b\w/g, l => l.toUpperCase());
+    }
+
+    function normalizarTurno(val) {
+      const limpia = String(val || "").trim().toLowerCase();
+      if (limpia.includes("mañana") || limpia.includes("manana")) return "Mañana";
+      if (limpia.includes("tarde")) return "Tarde";
+      if (limpia.includes("noche")) return "Noche";
+      return normalizarNombre(limpia);
+    }
+
+    // Convierte cualquier formato de fecha ("Fri Dec 04 2026 00:00:00 GM...", "04/12/2026", "2026-12-04", Date) a "2026-12-04"
+    function normalizarFechaISO(val) {
+      if (!val) return "";
+      if (val instanceof Date && !isNaN(val)) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, "0");
+        const d = String(val.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      const str = String(val).trim();
+      if (!str) return "";
+
+      // 1. Formato texto inglés de Google Sheets: "Fri Dec 04 2026 00:00:00 GM..." o "Dec 04 2026"
+      const enMatch = str.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+      if (enMatch) {
+        const m = MESES_EN[enMatch[1].toLowerCase()];
+        const d = enMatch[2].padStart(2, "0");
+        const y = enMatch[3];
+        return `${y}-${m}-${d}`;
+      }
+
+      // Si viene con hora ISO (ej: 2026-12-04T03:00:00.000Z), tomar solo la parte de fecha
+      const soloFecha = str.includes("T") ? str.split("T")[0] : str;
+
+      // 2. Formato AAAA-MM-DD o AAAA/M/D
+      const isoMatch = soloFecha.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      if (isoMatch) {
+        const y = isoMatch[1];
+        const m = isoMatch[2].padStart(2, "0");
+        const d = isoMatch[3].padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+
+      // 3. Formato DD/MM/AAAA o D-M-AAAA
+      const latamMatch = soloFecha.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (latamMatch) {
+        const d = latamMatch[1].padStart(2, "0");
+        const m = latamMatch[2].padStart(2, "0");
+        const y = latamMatch[3];
+        return `${y}-${m}-${d}`;
+      }
+
+      return "";
+    }
+
+    function formatearFechaAR(val) {
+      const norm = normalizarFechaISO(val);
+      if (!norm) return "Sin fecha";
+      const [y, m, d] = norm.split("-");
+      return `${d}/${m}/${y}`;
     }
 
     function mostrarToast(msg) {
@@ -1013,14 +1088,15 @@
     }
 
     function buscarRegistroExistente(fecha, turno) {
-      if (!fecha || !turno) return null;
-      return registros.find(r => r.fecha === fecha && r.turno === turno) || null;
+      const fNorm = normalizarFechaISO(fecha);
+      const tNorm = normalizarTurno(turno);
+      if (!fNorm || !tNorm) return null;
+      return registros.find(r => normalizarFechaISO(r.fecha) === fNorm && normalizarTurno(r.turno) === tNorm) || null;
     }
 
     function onFechaChange() {
-      const fecha = document.getElementById("fecha").value;
+      const fecha = normalizarFechaISO(document.getElementById("fecha").value);
       const selTurno = document.getElementById("turno");
-      // Seleccionar automáticamente el primer turno libre del día elegido
       const primerLibre = TURNOS_DIA.find(t => !buscarRegistroExistente(fecha, t));
       if (primerLibre) {
         selTurno.value = primerLibre;
@@ -1029,15 +1105,15 @@
     }
 
     function seleccionarTurnoLibre(turno) {
-      const fecha = document.getElementById("fecha").value;
+      const fecha = normalizarFechaISO(document.getElementById("fecha").value);
       if (buscarRegistroExistente(fecha, turno)) return;
       document.getElementById("turno").value = turno;
       actualizarEstadoDia();
     }
 
     function actualizarEstadoDia() {
-      const fecha = document.getElementById("fecha").value;
-      const turnoSeleccionado = document.getElementById("turno").value;
+      const fecha = normalizarFechaISO(document.getElementById("fecha").value);
+      const turnoSeleccionado = normalizarTurno(document.getElementById("turno").value);
       const slotsCont = document.getElementById("daySlots");
       const counterEl = document.getElementById("dayStatusCounter");
       const dupAlert = document.getElementById("dupAlert");
@@ -1053,7 +1129,6 @@
 
       let libresCount = 0;
 
-      // Actualizar opciones del <select> para indicar cuáles ya están cargados
       Array.from(selTurno.options).forEach(opt => {
         const reg = buscarRegistroExistente(fecha, opt.value);
         opt.textContent = reg ? `${opt.value} (Ya cargado — ${reg.dueno})` : `${opt.value} (Disponible)`;
@@ -1101,12 +1176,6 @@
         btnGuardar.disabled = false;
         btnGuardar.textContent = "Guardar en planilla";
       }
-    }
-
-    function formatearFechaAR(isoDate) {
-      if (!isoDate || !isoDate.includes("-")) return isoDate;
-      const [y, m, d] = isoDate.split("-");
-      return `${d}/${m}/${y}`;
     }
 
     function agregarCampoCompanero(valor = "") {
@@ -1162,6 +1231,17 @@
       renderAnalisis();
     }
 
+    function normalizarListaRegistros(lista) {
+      return (lista || []).map(r => ({
+        ...r,
+        fecha: normalizarFechaISO(r.fecha),
+        turno: normalizarTurno(r.turno),
+        dueno: normalizarNombre(r.dueno),
+        companeros: (r.companeros || []).map(normalizarNombre).filter(Boolean),
+        diferencia: Number(r.diferencia) || 0
+      }));
+    }
+
     async function cargarDesdeSheets() {
       enModoDemo = false;
       setEstadoSync("", "Sincronizando...");
@@ -1169,12 +1249,7 @@
         const res = await fetch(SCRIPT_URL);
         const json = await res.json();
         if (json.status === "ok") {
-          registros = (json.data || []).map(r => ({
-            ...r,
-            dueno: normalizarNombre(r.dueno),
-            companeros: (r.companeros || []).map(normalizarNombre).filter(Boolean),
-            diferencia: Number(r.diferencia) || 0
-          })).reverse();
+          registros = normalizarListaRegistros(json.data).reverse();
           localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
           setEstadoSync("ok", "Conectado");
         } else {
@@ -1182,7 +1257,7 @@
         }
       } catch (e) {
         const cache = localStorage.getItem("ypf_cajas_v2");
-        if (cache) registros = JSON.parse(cache);
+        if (cache) registros = normalizarListaRegistros(JSON.parse(cache));
         setEstadoSync("err", "Modo local");
       }
       actualizarControlesNombres();
@@ -1194,14 +1269,14 @@
     function cargarDemo() {
       enModoDemo = true;
       const hoy = new Date().toISOString().slice(0, 10);
-      registros = [
+      registros = normalizarListaRegistros([
         { id: "d1", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Martín", "Sofía"], diferencia: -3200, obs: "Surtidor 2", creado: hoy },
         { id: "d2", fecha: hoy, turno: "Tarde", dueno: "Lucas", companeros: ["Martín"], diferencia: -1800, obs: "Vuelto efectivo", creado: hoy },
         { id: "d3", fecha: "2026-12-03", turno: "Mañana", dueno: "Leonardo", companeros: ["Sofía", "Diego"], diferencia: 2054, obs: "Sobrante cierre", creado: hoy },
         { id: "d4", fecha: "2026-12-03", turno: "Tarde", dueno: "Lucas", companeros: ["Diego"], diferencia: -5400, obs: "Ticket pendiente", creado: hoy },
         { id: "d5", fecha: "2026-12-04", turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía", "Diego"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
         { id: "d6", fecha: "2026-12-04", turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: 1450, obs: "Caja secundaria", creado: hoy }
-      ];
+      ]);
       actualizarControlesNombres();
       onFechaChange();
       renderAnalisis();
@@ -1216,10 +1291,9 @@
         return;
       }
 
-      const fecha = document.getElementById("fecha").value;
-      const turno = document.getElementById("turno").value;
+      const fecha = normalizarFechaISO(document.getElementById("fecha").value);
+      const turno = normalizarTurno(document.getElementById("turno").value);
 
-      // Verificación estricta anti-duplicado antes de guardar
       const yaExiste = buscarRegistroExistente(fecha, turno);
       if (yaExiste) {
         actualizarEstadoDia();
@@ -1319,13 +1393,15 @@
       const selPlayero = document.getElementById("filtroPlayero").value || "__TODOS__";
       const modoRol = document.getElementById("filtroModoRol").value || "TODOS_PRESENTES";
       const selTurno = document.getElementById("filtroTurnoAnalisis").value || "__TODOS__";
-      const desde = document.getElementById("filtroDesde").value || "";
-      const hasta = document.getElementById("filtroHasta").value || "";
+      const desde = normalizarFechaISO(document.getElementById("filtroDesde").value);
+      const hasta = normalizarFechaISO(document.getElementById("filtroHasta").value);
 
       const base = registros.filter(r => {
-        if (selTurno !== "__TODOS__" && r.turno !== selTurno) return false;
-        if (desde && r.fecha < desde) return false;
-        if (hasta && r.fecha > hasta) return false;
+        const fReg = normalizarFechaISO(r.fecha);
+        const tReg = normalizarTurno(r.turno);
+        if (selTurno !== "__TODOS__" && tReg !== selTurno) return false;
+        if (desde && (!fReg || fReg < desde)) return false;
+        if (hasta && (!fReg || fReg > hasta)) return false;
 
         if (selPlayero !== "__TODOS__") {
           const esDueno = r.dueno === selPlayero;
@@ -1371,10 +1447,9 @@
         </div>
       `;
 
-      // Rendimiento por franja horaria
       const turnos = ["Mañana", "Tarde", "Noche"];
       document.getElementById("shiftGrid").innerHTML = turnos.map(t => {
-        const sub = base.filter(r => r.turno === t);
+        const sub = base.filter(r => normalizarTurno(r.turno) === t);
         const fSub = sub.filter(r => r.diferencia < 0);
         const sSub = sub.filter(r => r.diferencia > 0);
         const montoF = fSub.reduce((a, b) => a + Math.abs(b.diferencia), 0);
@@ -1395,7 +1470,6 @@
         `;
       }).join("");
 
-      // Participación en los turnos filtrados (dueños y compañeros)
       const statsPersona = {};
       base.forEach(r => {
         const participantes = [];
@@ -1489,10 +1563,13 @@
         if (tipo === "FALTANTE" && r.diferencia >= 0) return false;
         if (tipo === "SOBRANTE" && r.diferencia <= 0) return false;
         if (!q) return true;
+        const fNorm = normalizarFechaISO(r.fecha);
+        const fAr = formatearFechaAR(r.fecha).toLowerCase();
         return (
           r.dueno.toLowerCase().includes(q) ||
           r.turno.toLowerCase().includes(q) ||
-          r.fecha.includes(q) ||
+          fNorm.includes(q) ||
+          fAr.includes(q) ||
           (r.obs || "").toLowerCase().includes(q) ||
           (r.companeros || []).some(c => c.toLowerCase().includes(q))
         );
@@ -1513,12 +1590,13 @@
         const comps = r.companeros || [];
         const totalGente = 1 + comps.length;
         const compTexto = comps.length ? comps.join(", ") : "Sin compañeros (solo en el turno)";
+        const fechaTexto = formatearFechaAR(r.fecha);
         return `
           <div class="record-card">
             <div>
               <div class="record-tags">
                 <span class="tag-turno">${r.turno}</span>
-                <span>${formatearFechaAR(r.fecha)}</span>
+                <span class="tag-fecha">${fechaTexto}</span>
                 <span class="tag-gente">${totalGente} ${totalGente === 1 ? "playero" : "playeros"}</span>
               </div>
               <div class="record-owner">Dueño de caja: ${r.dueno}</div>
@@ -1541,7 +1619,7 @@
       }
       const filas = [["ID", "Fecha", "Turno", "Dueno", "Companeros", "Diferencia", "Observacion"]];
       registros.forEach(r => {
-        filas.push([r.id, r.fecha, r.turno, r.dueno, (r.companeros || []).join(" / "), r.diferencia, r.obs || ""]);
+        filas.push([r.id, formatearFechaAR(r.fecha), r.turno, r.dueno, (r.companeros || []).join(" / "), r.diferencia, r.obs || ""]);
       });
       const csv = filas.map(f => f.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
