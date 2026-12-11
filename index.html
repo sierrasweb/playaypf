@@ -617,20 +617,23 @@
       margin-bottom: 4px;
     }
 
-    /* HISTORY ITEMS */
+    /* HISTORY ITEMS & INLINE EDITOR */
     .record-card {
       border: 1px solid var(--border);
       border-radius: 13px;
       padding: 13px 14px;
       margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
       background: #fff;
       transition: 0.14s;
     }
     .record-card:hover { border-color: #94a3b8; }
+
+    .record-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
 
     .record-tags {
       display: flex;
@@ -696,17 +699,42 @@
       font-weight: 900;
     }
 
-    .btn-del {
+    .record-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 6px;
+    }
+
+    .btn-link-action {
       background: none;
       border: none;
-      color: #94a3b8;
-      font-size: 0.74rem;
+      font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
-      margin-top: 6px;
       text-decoration: underline;
     }
+    .btn-edit { color: var(--navy-2); }
+    .btn-edit:hover { color: var(--cyan); }
+    .btn-del { color: #94a3b8; }
     .btn-del:hover { color: var(--red); }
+
+    .edit-box {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      background: var(--surface-2);
+      padding: 12px;
+      border-radius: 11px;
+    }
+
+    .edit-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
 
     /* TOAST */
     .toast {
@@ -941,7 +969,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Historial de cierres</h2>
-            <p class="card-subtitle">Buscá por nombre, turno o fecha, actualizá o exportá a CSV.</p>
+            <p class="card-subtitle">Editá o eliminá registros ante un error de carga, filtrá o exportá a CSV.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn-sm" onclick="cargarDesdeSheets()">↻ Actualizar</button>
@@ -985,6 +1013,7 @@
     let registros = [];
     let signo = -1;
     let enModoDemo = false;
+    let editandoId = null;
 
     function normalizarNombre(str) {
       if (!str) return "";
@@ -1003,7 +1032,6 @@
       return normalizarNombre(limpia);
     }
 
-    // Convierte cualquier formato de fecha ("Fri Dec 04 2026 00:00:00 GM...", "04/12/2026", "2026-12-04", Date) a "2026-12-04"
     function normalizarFechaISO(val) {
       if (!val) return "";
       if (val instanceof Date && !isNaN(val)) {
@@ -1016,7 +1044,6 @@
       const str = String(val).trim();
       if (!str) return "";
 
-      // 1. Formato texto inglés de Google Sheets: "Fri Dec 04 2026 00:00:00 GM..." o "Dec 04 2026"
       const enMatch = str.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
       if (enMatch) {
         const m = MESES_EN[enMatch[1].toLowerCase()];
@@ -1025,10 +1052,8 @@
         return `${y}-${m}-${d}`;
       }
 
-      // Si viene con hora ISO (ej: 2026-12-04T03:00:00.000Z), tomar solo la parte de fecha
       const soloFecha = str.includes("T") ? str.split("T")[0] : str;
 
-      // 2. Formato AAAA-MM-DD o AAAA/M/D
       const isoMatch = soloFecha.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
       if (isoMatch) {
         const y = isoMatch[1];
@@ -1037,7 +1062,6 @@
         return `${y}-${m}-${d}`;
       }
 
-      // 3. Formato DD/MM/AAAA o D-M-AAAA
       const latamMatch = soloFecha.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
       if (latamMatch) {
         const d = latamMatch[1].padStart(2, "0");
@@ -1087,11 +1111,15 @@
       document.getElementById("btnPos").className = val === 1 ? "sign-btn active-pos" : "sign-btn";
     }
 
-    function buscarRegistroExistente(fecha, turno) {
+    function buscarRegistroExistente(fecha, turno, excluirId = null) {
       const fNorm = normalizarFechaISO(fecha);
       const tNorm = normalizarTurno(turno);
       if (!fNorm || !tNorm) return null;
-      return registros.find(r => normalizarFechaISO(r.fecha) === fNorm && normalizarTurno(r.turno) === tNorm) || null;
+      return registros.find(r =>
+        String(r.id) !== String(excluirId) &&
+        normalizarFechaISO(r.fecha) === fNorm &&
+        normalizarTurno(r.turno) === tNorm
+      ) || null;
     }
 
     function onFechaChange() {
@@ -1244,6 +1272,7 @@
 
     async function cargarDesdeSheets() {
       enModoDemo = false;
+      editandoId = null;
       setEstadoSync("", "Sincronizando...");
       try {
         const res = await fetch(SCRIPT_URL);
@@ -1268,6 +1297,7 @@
 
     function cargarDemo() {
       enModoDemo = true;
+      editandoId = null;
       const hoy = new Date().toISOString().slice(0, 10);
       registros = normalizarListaRegistros([
         { id: "d1", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Martín", "Sofía"], diferencia: -3200, obs: "Surtidor 2", creado: hoy },
@@ -1354,8 +1384,92 @@
       onFechaChange();
     });
 
+    function abrirEditor(id) {
+      editandoId = String(id);
+      renderHistorial();
+    }
+
+    function cancelarEditor() {
+      editandoId = null;
+      renderHistorial();
+    }
+
+    async function guardarEdicion(id) {
+      const idx = registros.findIndex(r => String(r.id) === String(id));
+      if (idx === -1) return;
+
+      const fecha = normalizarFechaISO(document.getElementById(`edit-fecha-${id}`).value);
+      const turno = normalizarTurno(document.getElementById(`edit-turno-${id}`).value);
+      const dueno = normalizarNombre(document.getElementById(`edit-dueno-${id}`).value);
+      const compTexto = document.getElementById(`edit-comp-${id}`).value || "";
+      const tipoDif = document.getElementById(`edit-tipo-${id}`).value;
+      const monto = Math.abs(parseFloat(document.getElementById(`edit-monto-${id}`).value) || 0);
+      const obs = (document.getElementById(`edit-obs-${id}`).value || "").trim();
+
+      if (!dueno || monto <= 0) {
+        mostrarToast("Ingresá un dueño y un monto mayor a 0");
+        return;
+      }
+
+      if (fecha && turno) {
+        const choque = buscarRegistroExistente(fecha, turno, id);
+        if (choque) {
+          mostrarToast(`Ya existe ${turno} el ${formatearFechaAR(fecha)} (Caja: ${choque.dueno})`);
+          return;
+        }
+      }
+
+      const companeros = [...new Set(
+        compTexto
+          .split(/[,\/]/)
+          .map(normalizarNombre)
+          .filter(n => n && n !== dueno)
+      )];
+
+      const actualizado = {
+        ...registros[idx],
+        fecha,
+        turno,
+        dueno,
+        companeros,
+        diferencia: monto * (tipoDif === "SOBRANTE" ? 1 : -1),
+        obs
+      };
+
+      registros[idx] = actualizado;
+      editandoId = null;
+
+      if (!enModoDemo) {
+        localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      }
+
+      actualizarControlesNombres();
+      actualizarEstadoDia();
+      renderHistorial();
+      renderAnalisis();
+
+      if (!enModoDemo) {
+        try {
+          await fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "update", record: actualizado })
+          });
+          setEstadoSync("ok", "Actualizado");
+          mostrarToast("Cambios guardados");
+        } catch (e) {
+          setEstadoSync("err", "Solo local");
+          mostrarToast("Actualizado en el dispositivo");
+        }
+      } else {
+        mostrarToast("Actualizado en modo demo");
+      }
+    }
+
     async function eliminarRegistro(id) {
       if (!confirm("¿Seguro que querés borrar este registro?")) return;
+      if (String(editandoId) === String(id)) editandoId = null;
       registros = registros.filter(r => String(r.id) !== String(id));
       if (!enModoDemo) {
         localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
@@ -1591,22 +1705,84 @@
         const totalGente = 1 + comps.length;
         const compTexto = comps.length ? comps.join(", ") : "Sin compañeros (solo en el turno)";
         const fechaTexto = formatearFechaAR(r.fecha);
+        const esEditando = String(editandoId) === String(r.id);
+        const tipoActual = r.diferencia >= 0 ? "SOBRANTE" : "FALTANTE";
+        const montoAbs = Math.abs(Number(r.diferencia) || 0);
+
         return `
           <div class="record-card">
-            <div>
-              <div class="record-tags">
-                <span class="tag-turno">${r.turno}</span>
-                <span class="tag-fecha">${fechaTexto}</span>
-                <span class="tag-gente">${totalGente} ${totalGente === 1 ? "playero" : "playeros"}</span>
+            <div class="record-top">
+              <div>
+                <div class="record-tags">
+                  <span class="tag-turno">${r.turno}</span>
+                  <span class="tag-fecha">${fechaTexto}</span>
+                  <span class="tag-gente">${totalGente} ${totalGente === 1 ? "playero" : "playeros"}</span>
+                </div>
+                <div class="record-owner">Dueño de caja: ${r.dueno}</div>
+                <div class="record-comp">Compañeros: ${compTexto}</div>
+                ${r.obs ? `<div class="record-obs">Obs: "${r.obs}"</div>` : ""}
               </div>
-              <div class="record-owner">Dueño de caja: ${r.dueno}</div>
-              <div class="record-comp">Compañeros: ${compTexto}</div>
-              ${r.obs ? `<div class="record-obs">Obs: "${r.obs}"</div>` : ""}
+              <div class="record-right">
+                <div class="record-amount ${r.diferencia < 0 ? "neg" : "pos"}">${fmtMoney(r.diferencia)}</div>
+                <div class="record-actions">
+                  <button type="button" class="btn-link-action btn-edit" onclick="abrirEditor('${r.id}')">Editar</button>
+                  <button type="button" class="btn-link-action btn-del" onclick="eliminarRegistro('${r.id}')">Eliminar</button>
+                </div>
+              </div>
             </div>
-            <div class="record-right">
-              <div class="record-amount ${r.diferencia < 0 ? "neg" : "pos"}">${fmtMoney(r.diferencia)}</div>
-              <button type="button" class="btn-del" onclick="eliminarRegistro('${r.id}')">Eliminar</button>
-            </div>
+
+            ${esEditando ? `
+              <div class="edit-box">
+                <div class="grid-2">
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Fecha</label>
+                    <input type="date" id="edit-fecha-${r.id}" value="${normalizarFechaISO(r.fecha)}" />
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Turno</label>
+                    <select id="edit-turno-${r.id}">
+                      <option value="Mañana" ${normalizarTurno(r.turno) === "Mañana" ? "selected" : ""}>Mañana</option>
+                      <option value="Tarde" ${normalizarTurno(r.turno) === "Tarde" ? "selected" : ""}>Tarde</option>
+                      <option value="Noche" ${normalizarTurno(r.turno) === "Noche" ? "selected" : ""}>Noche</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Dueño de caja</label>
+                    <input type="text" id="edit-dueno-${r.id}" list="nombresSugeridos" value="${r.dueno}" />
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Compañeros (separados por coma)</label>
+                    <input type="text" id="edit-comp-${r.id}" list="nombresSugeridos" value="${comps.join(", ")}" placeholder="Ej: Jorge, Jeremias" />
+                  </div>
+                </div>
+
+                <div class="grid-3">
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Tipo</label>
+                    <select id="edit-tipo-${r.id}">
+                      <option value="FALTANTE" ${tipoActual === "FALTANTE" ? "selected" : ""}>Faltante (-)</option>
+                      <option value="SOBRANTE" ${tipoActual === "SOBRANTE" ? "selected" : ""}>Sobrante (+)</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Monto ($)</label>
+                    <input type="number" id="edit-monto-${r.id}" step="0.01" min="0" value="${montoAbs}" />
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Observación</label>
+                    <input type="text" id="edit-obs-${r.id}" value="${(r.obs || "").replace(/"/g, "&quot;")}" />
+                  </div>
+                </div>
+
+                <div class="edit-footer">
+                  <button type="button" class="btn-sm" onclick="cancelarEditor()">Cancelar</button>
+                  <button type="button" class="btn-sm" style="background:var(--navy); color:#fff; border-color:var(--navy);" onclick="guardarEdicion('${r.id}')">Guardar cambios</button>
+                </div>
+              </div>
+            ` : ""}
           </div>
         `;
       }).join("");
