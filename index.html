@@ -254,6 +254,94 @@
       box-shadow: 0 0 0 3px rgba(0, 163, 224, 0.15);
     }
 
+    /* DAY AVAILABILITY BAR */
+    .day-status-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .day-status-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .day-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 540px) {
+      .day-slots { grid-template-columns: 1fr; }
+    }
+
+    .slot-pill {
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.8rem;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      text-align: left;
+      transition: 0.15s;
+    }
+
+    .slot-pill.free {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+      color: var(--green);
+      cursor: pointer;
+    }
+    .slot-pill.free:hover {
+      filter: brightness(0.97);
+    }
+    .slot-pill.free.selected {
+      box-shadow: 0 0 0 2px var(--navy);
+      border-color: var(--navy);
+    }
+
+    .slot-pill.taken {
+      border-color: var(--red-border);
+      background: var(--red-bg);
+      color: var(--red);
+      cursor: not-allowed;
+      opacity: 0.92;
+    }
+
+    .slot-title {
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slot-meta {
+      font-size: 0.72rem;
+      margin-top: 2px;
+      opacity: 0.9;
+    }
+
+    .dup-alert {
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .dup-alert.show { display: block; }
+
     .comp-row {
       display: flex;
       gap: 8px;
@@ -347,7 +435,7 @@
       transition: transform 0.12s ease, opacity 0.15s ease;
     }
     .btn-primary:hover { transform: translateY(-1px); }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
     .btn-sm {
       background: var(--surface-2);
@@ -683,7 +771,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Registrar cierre de caja</h2>
-            <p class="card-subtitle">La diferencia impacta en el dueño de la caja; sumá a los compañeros presentes en el turno.</p>
+            <p class="card-subtitle">Solo se permite cargar una vez cada turno (Mañana, Tarde, Noche) por día para evitar duplicados.</p>
           </div>
         </div>
 
@@ -691,17 +779,28 @@
           <div class="grid-2">
             <div class="field">
               <label for="fecha">Fecha del turno</label>
-              <input type="date" id="fecha" required />
+              <input type="date" id="fecha" required onchange="onFechaChange()" />
             </div>
             <div class="field">
               <label for="turno">Turno</label>
-              <select id="turno">
+              <select id="turno" onchange="actualizarEstadoDia()">
                 <option value="Mañana">Mañana</option>
                 <option value="Tarde">Tarde</option>
                 <option value="Noche">Noche</option>
               </select>
             </div>
           </div>
+
+          <!-- DISPONIBILIDAD DE TURNOS DEL DÍA -->
+          <div class="day-status-panel">
+            <div class="day-status-header">
+              <span id="dayStatusTitle">Estado de los turnos para la fecha elegida:</span>
+              <span id="dayStatusCounter" style="color: var(--muted);"></span>
+            </div>
+            <div class="day-slots" id="daySlots"></div>
+          </div>
+
+          <div class="dup-alert" id="dupAlert"></div>
 
           <div class="field">
             <label for="dueno">Dueño de la caja (quien rinde)</label>
@@ -868,8 +967,10 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqKB8EqrMO1IigKy7Ou8fQfMZooglPx5mMl0tSXrB3M_007MBg5iqySKfHLp-k_NJzUQ/exec";
     // =========================================================================
 
+    const TURNOS_DIA = ["Mañana", "Tarde", "Noche"];
     let registros = [];
     let signo = -1;
+    let enModoDemo = false;
 
     function normalizarNombre(str) {
       if (!str) return "";
@@ -885,7 +986,7 @@
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+      t._timer = setTimeout(() => t.classList.remove("show"), 2800);
     }
 
     function setEstadoSync(estado, texto) {
@@ -900,6 +1001,7 @@
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
       document.getElementById("tab-" + tab).classList.add("active");
       btn.classList.add("active");
+      if (tab === "cargar") actualizarEstadoDia();
       if (tab === "analisis") renderAnalisis();
       if (tab === "historial") renderHistorial();
     }
@@ -908,6 +1010,103 @@
       signo = val;
       document.getElementById("btnNeg").className = val === -1 ? "sign-btn active-neg" : "sign-btn";
       document.getElementById("btnPos").className = val === 1 ? "sign-btn active-pos" : "sign-btn";
+    }
+
+    function buscarRegistroExistente(fecha, turno) {
+      if (!fecha || !turno) return null;
+      return registros.find(r => r.fecha === fecha && r.turno === turno) || null;
+    }
+
+    function onFechaChange() {
+      const fecha = document.getElementById("fecha").value;
+      const selTurno = document.getElementById("turno");
+      // Seleccionar automáticamente el primer turno libre del día elegido
+      const primerLibre = TURNOS_DIA.find(t => !buscarRegistroExistente(fecha, t));
+      if (primerLibre) {
+        selTurno.value = primerLibre;
+      }
+      actualizarEstadoDia();
+    }
+
+    function seleccionarTurnoLibre(turno) {
+      const fecha = document.getElementById("fecha").value;
+      if (buscarRegistroExistente(fecha, turno)) return;
+      document.getElementById("turno").value = turno;
+      actualizarEstadoDia();
+    }
+
+    function actualizarEstadoDia() {
+      const fecha = document.getElementById("fecha").value;
+      const turnoSeleccionado = document.getElementById("turno").value;
+      const slotsCont = document.getElementById("daySlots");
+      const counterEl = document.getElementById("dayStatusCounter");
+      const dupAlert = document.getElementById("dupAlert");
+      const btnGuardar = document.getElementById("btnGuardar");
+      const selTurno = document.getElementById("turno");
+
+      if (!fecha) {
+        slotsCont.innerHTML = "";
+        counterEl.textContent = "";
+        dupAlert.classList.remove("show");
+        return;
+      }
+
+      let libresCount = 0;
+
+      // Actualizar opciones del <select> para indicar cuáles ya están cargados
+      Array.from(selTurno.options).forEach(opt => {
+        const reg = buscarRegistroExistente(fecha, opt.value);
+        opt.textContent = reg ? `${opt.value} (Ya cargado — ${reg.dueno})` : `${opt.value} (Disponible)`;
+      });
+
+      slotsCont.innerHTML = TURNOS_DIA.map(t => {
+        const reg = buscarRegistroExistente(fecha, t);
+        if (!reg) {
+          libresCount++;
+          const esSel = t === turnoSeleccionado ? "selected" : "";
+          return `
+            <button type="button" class="slot-pill free ${esSel}" onclick="seleccionarTurnoLibre('${t}')">
+              <div class="slot-title">
+                <span>${t}</span>
+                <span>✓ Libre</span>
+              </div>
+              <div class="slot-meta">${t === turnoSeleccionado ? "Seleccionado para cargar" : "Tocá para elegir"}</div>
+            </button>
+          `;
+        } else {
+          return `
+            <div class="slot-pill taken" title="Este turno ya fue registrado">
+              <div class="slot-title">
+                <span>${t}</span>
+                <span>🔒 Cargado</span>
+              </div>
+              <div class="slot-meta">Caja: ${reg.dueno} (${fmtMoney(reg.diferencia)})</div>
+            </div>
+          `;
+        }
+      }).join("");
+
+      counterEl.textContent = libresCount === 0
+        ? "Día completo (3/3 turnos cargados)"
+        : `${libresCount} de 3 disponibles`;
+
+      const duplicado = buscarRegistroExistente(fecha, turnoSeleccionado);
+      if (duplicado) {
+        dupAlert.innerHTML = `⚠️ El turno <strong>${turnoSeleccionado}</strong> del día <strong>${formatearFechaAR(fecha)}</strong> ya fue cargado (Caja de <strong>${duplicado.dueno}</strong>, ${fmtMoney(duplicado.diferencia)}). Elegí otro turno libre u otra fecha.`;
+        dupAlert.classList.add("show");
+        btnGuardar.disabled = true;
+        btnGuardar.textContent = "Turno ya cargado (bloqueado)";
+      } else {
+        dupAlert.classList.remove("show");
+        btnGuardar.disabled = false;
+        btnGuardar.textContent = "Guardar en planilla";
+      }
+    }
+
+    function formatearFechaAR(isoDate) {
+      if (!isoDate || !isoDate.includes("-")) return isoDate;
+      const [y, m, d] = isoDate.split("-");
+      return `${d}/${m}/${y}`;
     }
 
     function agregarCampoCompanero(valor = "") {
@@ -964,6 +1163,7 @@
     }
 
     async function cargarDesdeSheets() {
+      enModoDemo = false;
       setEstadoSync("", "Sincronizando...");
       try {
         const res = await fetch(SCRIPT_URL);
@@ -986,22 +1186,24 @@
         setEstadoSync("err", "Modo local");
       }
       actualizarControlesNombres();
+      onFechaChange();
       renderAnalisis();
       renderHistorial();
     }
 
     function cargarDemo() {
+      enModoDemo = true;
       const hoy = new Date().toISOString().slice(0, 10);
       registros = [
         { id: "d1", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Martín", "Sofía"], diferencia: -3200, obs: "Surtidor 2", creado: hoy },
         { id: "d2", fecha: hoy, turno: "Tarde", dueno: "Lucas", companeros: ["Martín"], diferencia: -1800, obs: "Vuelto efectivo", creado: hoy },
-        { id: "d3", fecha: hoy, turno: "Noche", dueno: "Leonardo", companeros: ["Sofía", "Diego"], diferencia: 2054, obs: "Sobrante cierre", creado: hoy },
-        { id: "d4", fecha: hoy, turno: "Mañana", dueno: "Lucas", companeros: ["Diego"], diferencia: -5400, obs: "Ticket pendiente", creado: hoy },
-        { id: "d5", fecha: hoy, turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía", "Diego"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
-        { id: "d6", fecha: hoy, turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: 1450, obs: "Caja secundaria", creado: hoy }
+        { id: "d3", fecha: "2026-12-03", turno: "Mañana", dueno: "Leonardo", companeros: ["Sofía", "Diego"], diferencia: 2054, obs: "Sobrante cierre", creado: hoy },
+        { id: "d4", fecha: "2026-12-03", turno: "Tarde", dueno: "Lucas", companeros: ["Diego"], diferencia: -5400, obs: "Ticket pendiente", creado: hoy },
+        { id: "d5", fecha: "2026-12-04", turno: "Tarde", dueno: "Martín", companeros: ["Lucas", "Sofía", "Diego"], diferencia: -2100, obs: "GNC / Nafta", creado: hoy },
+        { id: "d6", fecha: "2026-12-04", turno: "Noche", dueno: "Sofía", companeros: ["Lucas"], diferencia: 1450, obs: "Caja secundaria", creado: hoy }
       ];
-      localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
       actualizarControlesNombres();
+      onFechaChange();
       renderAnalisis();
       renderHistorial();
       mostrarToast("Datos de ejemplo cargados (tocá 'Datos reales' para volver)");
@@ -1009,6 +1211,22 @@
 
     document.getElementById("formCaja").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (enModoDemo) {
+        mostrarToast("Estás en modo demo. Tocá 'Datos reales' arriba antes de guardar.");
+        return;
+      }
+
+      const fecha = document.getElementById("fecha").value;
+      const turno = document.getElementById("turno").value;
+
+      // Verificación estricta anti-duplicado antes de guardar
+      const yaExiste = buscarRegistroExistente(fecha, turno);
+      if (yaExiste) {
+        actualizarEstadoDia();
+        mostrarToast(`Ese turno ya está cargado (Caja: ${yaExiste.dueno})`);
+        return;
+      }
+
       const dueno = normalizarNombre(document.getElementById("dueno").value);
       const monto = Math.abs(parseFloat(document.getElementById("monto").value) || 0);
 
@@ -1024,8 +1242,8 @@
 
       const nuevo = {
         id: String(Date.now()),
-        fecha: document.getElementById("fecha").value,
-        turno: document.getElementById("turno").value,
+        fecha,
+        turno,
         dueno,
         companeros,
         diferencia: monto * signo,
@@ -1059,27 +1277,31 @@
       document.getElementById("obs").value = "";
       document.getElementById("companerosContainer").innerHTML = "";
       agregarCampoCompanero();
-      btn.disabled = false;
-      btn.textContent = "Guardar en planilla";
+      onFechaChange();
     });
 
     async function eliminarRegistro(id) {
       if (!confirm("¿Seguro que querés borrar este registro?")) return;
       registros = registros.filter(r => String(r.id) !== String(id));
-      localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      if (!enModoDemo) {
+        localStorage.setItem("ypf_cajas_v2", JSON.stringify(registros));
+      }
       actualizarControlesNombres();
+      actualizarEstadoDia();
       renderHistorial();
       renderAnalisis();
 
-      try {
-        await fetch(SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "delete", id })
-        });
-        mostrarToast("Registro eliminado");
-      } catch (e) {}
+      if (!enModoDemo) {
+        try {
+          await fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({ action: "delete", id })
+          });
+          mostrarToast("Registro eliminado");
+        } catch (e) {}
+      }
     }
 
     function fmtMoney(n) {
@@ -1296,7 +1518,7 @@
             <div>
               <div class="record-tags">
                 <span class="tag-turno">${r.turno}</span>
-                <span>${r.fecha}</span>
+                <span>${formatearFechaAR(r.fecha)}</span>
                 <span class="tag-gente">${totalGente} ${totalGente === 1 ? "playero" : "playeros"}</span>
               </div>
               <div class="record-owner">Dueño de caja: ${r.dueno}</div>
@@ -1332,6 +1554,7 @@
     // Inicio
     document.getElementById("fecha").value = new Date().toISOString().slice(0, 10);
     agregarCampoCompanero();
+    onFechaChange();
     cargarDesdeSheets();
   </script>
 </body>
